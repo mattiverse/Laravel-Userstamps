@@ -4,6 +4,7 @@ namespace Mattiverse\Userstamps\Traits;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 use Mattiverse\Userstamps\UserstampsScope;
 
 trait Userstamps
@@ -34,18 +35,39 @@ trait Userstamps
         return in_array('Illuminate\Database\Eloquent\SoftDeletes', class_uses_recursive(get_called_class()));
     }
 
+    /**
+     * @throws LogicException
+     */
     public function creator(): BelongsTo
     {
+        if (is_null($this->getCreatedByColumn())) {
+            throw new LogicException('The [CREATED_BY] column is disabled on model ['.static::class.'].');
+        }
+
         return $this->belongsTo($this->getUserClass(), $this->getCreatedByColumn());
     }
 
+    /**
+     * @throws LogicException
+     */
     public function editor(): BelongsTo
     {
+        if (is_null($this->getUpdatedByColumn())) {
+            throw new LogicException('The [UPDATED_BY] column is disabled on model ['.static::class.'].');
+        }
+
         return $this->belongsTo($this->getUserClass(), $this->getUpdatedByColumn());
     }
 
+    /**
+     * @throws LogicException
+     */
     public function destroyer(): BelongsTo
     {
+        if (is_null($this->getDeletedByColumn())) {
+            throw new LogicException('The [DELETED_BY] column is disabled on model ['.static::class.'].');
+        }
+
         return $this->belongsTo($this->getUserClass(), $this->getDeletedByColumn());
     }
 

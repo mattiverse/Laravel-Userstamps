@@ -139,6 +139,13 @@ class UserstampsTest extends TestCase
         ]);
     }
 
+    protected function createFooWithNullDeletedByColumnName(): FooWithNullDeletedByColumnName
+    {
+        return FooWithNullDeletedByColumnName::create([
+            'bar' => 'foo',
+        ]);
+    }
+
     protected function createFooWithNullColumnNames(): FooWithNullColumnNames
     {
         return FooWithNullColumnNames::create([
@@ -783,6 +790,36 @@ class UserstampsTest extends TestCase
         $this->assertEquals(1, $foo->creator->id);
         $this->assertEquals(1, $foo->editor->id);
         $this->assertEquals(1, $foo->destroyer->id);
+    }
+
+    public function test_creator_method_throws_when_created_by_is_disabled(): void
+    {
+        $foo = $this->createFooWithNullCreatedByColumnName();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('[CREATED_BY]');
+
+        $foo->creator();
+    }
+
+    public function test_editor_method_throws_when_updated_by_is_disabled(): void
+    {
+        $foo = $this->createFooWithNullUpdatedByColumnName();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('[UPDATED_BY]');
+
+        $foo->editor();
+    }
+
+    public function test_destroyer_method_throws_when_deleted_by_is_disabled(): void
+    {
+        $foo = $this->createFooWithNullDeletedByColumnName();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('[DELETED_BY]');
+
+        $foo->destroyer();
     }
 
     public function test_update_with_userstamps_method(): void
@@ -1494,6 +1531,17 @@ class FooWithNullUpdatedByColumnName extends Model
     protected $guarded = [];
 
     const UPDATED_BY = null;
+}
+
+class FooWithNullDeletedByColumnName extends Model
+{
+    use SoftDeletes, UserstampsTrait;
+
+    protected $table = 'foos';
+
+    protected $guarded = [];
+
+    const DELETED_BY = null;
 }
 
 class FooWithNullColumnNames extends Model

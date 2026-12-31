@@ -2,6 +2,7 @@
 
 namespace Mattiverse\Userstamps\Traits;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Mattiverse\Userstamps\UserstampsScope;
 
@@ -22,7 +23,7 @@ trait Userstamps
         static::updating('Mattiverse\Userstamps\Listeners\Updating@handle');
 
         if (static::usingSoftDeletes()) {
-            static::deleting('Mattiverse\Userstamps\Listeners\Deleting@handle');
+            static::softDeleted('Mattiverse\Userstamps\Listeners\Trashed@handle');
             static::restoring('Mattiverse\Userstamps\Listeners\Restoring@handle');
         }
     }
@@ -75,6 +76,11 @@ trait Userstamps
     public function startUserstamping(): void
     {
         $this->userstamping = true;
+    }
+
+    public function newQueryForUserstamping(): Builder
+    {
+        return $this->setKeysForSaveQuery($this->newModelQuery());
     }
 
     protected function getUserClass(): string

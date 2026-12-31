@@ -5,7 +5,7 @@ namespace Mattiverse\Userstamps\Listeners;
 use Illuminate\Database\Eloquent\Model;
 use Mattiverse\Userstamps\Userstamps;
 
-class Deleting
+class Trashed
 {
     public function handle(Model $model): void
     {
@@ -13,16 +13,19 @@ class Deleting
             return;
         }
 
-        if (is_null($model->{$model->getDeletedByColumn()})) {
+        if (is_null($model->getAttributes()[$model->getDeletedByColumn()] ?? null)) {
             $model->{$model->getDeletedByColumn()} = Userstamps::getUserId();
         }
 
-        $dispatcher = $model->getEventDispatcher();
+        if (! $model->isDirty()) {
+            return;
+        }
 
-        $model->unsetEventDispatcher();
+        $model->newQueryForUserstamping()
+            ->toBase()
+            ->update($model->getDirty());
 
-        $model->save();
-
-        $model->setEventDispatcher($dispatcher);
+        $model->syncChanges();
+        $model->syncOriginal();
     }
 }

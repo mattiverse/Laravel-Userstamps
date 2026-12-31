@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\MySqlConnection;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +69,7 @@ class UserstampsTest extends TestCase
 
     protected function tearDown(): void
     {
+        Model::preventAccessingMissingAttributes(false);
         Userstamps::resolveUsing(null);
         Userstamps::useUserModel(null);
 
@@ -112,6 +114,13 @@ class UserstampsTest extends TestCase
     protected function createFooWithDeletedByAccessor(): FooWithDeletedByAccessor
     {
         return FooWithDeletedByAccessor::create([
+            'bar' => 'foo',
+        ]);
+    }
+
+    protected function createFooWithMissingDeletedByColumn(): FooWithMissingDeletedByColumn
+    {
+        return FooWithMissingDeletedByColumn::create([
             'bar' => 'foo',
         ]);
     }
@@ -227,6 +236,30 @@ class UserstampsTest extends TestCase
         $this->assertEquals(1, $foo->deleted_by);
     }
 
+    public function test_deleted_by_is_saved_when_soft_deleting_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->delete();
+
+        $this->assertEquals(1, FooWithSoftDeletes::onlyTrashed()->first()->deleted_by);
+    }
+
+    public function test_deleted_by_is_saved_when_soft_deleting_partially_selected_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithSoftDeletes();
+
+        Model::preventAccessingMissingAttributes();
+
+        FooWithSoftDeletes::select('id')->first()->delete();
+
+        $this->assertEquals(1, FooWithSoftDeletes::onlyTrashed()->first()->deleted_by);
+    }
+
     public function test_deleted_by_accessor_is_not_applied_to_the_saved_value_when_soft_deleting_model(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -234,6 +267,18 @@ class UserstampsTest extends TestCase
         $this->createFooWithDeletedByAccessor()->delete();
 
         $this->assertEquals(1, DB::table('foos')->value('deleted_by'));
+    }
+
+    public function test_deleted_by_is_saved_on_the_soft_deleted_model_when_its_key_was_changed(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->id = 2;
+        $foo->delete();
+
+        $this->assertEquals(1, FooWithSoftDeletes::onlyTrashed()->first()->deleted_by);
     }
 
     public function test_deleted_by_is_not_set_on_soft_deleting_model_when_user_is_not_present(): void
@@ -255,6 +300,75 @@ class UserstampsTest extends TestCase
         $foo->delete();
 
         $this->assertEquals(2, FooWithSoftDeletes::onlyTrashed()->first()->deleted_by);
+    }
+
+    public function test_deleted_by_is_not_set_when_soft_delete_is_cancelled(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        FooWithSoftDeletes::deleting(fn () => false);
+
+        $foo->delete();
+
+        $this->assertNull($foo->fresh()->deleted_by);
+    }
+
+    public function test_deleted_by_is_not_set_when_force_deleting_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->forceDelete();
+
+        $this->assertNull($foo->deleted_by);
+    }
+
+    public function test_unsaved_changes_are_saved_when_soft_deleting_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->bar = 'bar';
+        $foo->delete();
+
+        $this->assertEquals('bar', FooWithSoftDeletes::onlyTrashed()->first()->bar);
+        $this->assertFalse($foo->isDirty());
+    }
+
+    public function test_unsaved_changes_are_saved_when_soft_deleting_model_without_user(): void
+    {
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->bar = 'bar';
+        $foo->delete();
+
+        $this->assertEquals('bar', FooWithSoftDeletes::onlyTrashed()->first()->bar);
+    }
+
+    public function test_deleted_by_is_a_changed_attribute_after_soft_deleting_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->delete();
+
+        $this->assertTrue($foo->wasChanged('deleted_by'));
+    }
+
+    public function test_created_by_is_still_set_after_saving_deleted_by_fails(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithMissingDeletedByColumn();
+
+        $this->assertThrows(fn () => $foo->delete(), QueryException::class);
+
+        $this->assertEquals(1, $this->createFoo()->created_by);
     }
 
     public function test_deleted_by_is_null_when_restoring_model(): void
@@ -1263,6 +1377,17 @@ class FooWithDeletedByAccessor extends Model
     {
         return is_null($deletedBy) ? null : 'user-'.$deletedBy;
     }
+}
+
+class FooWithMissingDeletedByColumn extends Model
+{
+    use SoftDeletes, UserstampsTrait;
+
+    protected $table = 'foos';
+
+    protected $guarded = [];
+
+    const DELETED_BY = 'missing_deleted_by';
 }
 
 class FooWithNullUpdatedByColumnName extends Model

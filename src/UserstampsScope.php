@@ -23,7 +23,9 @@ class UserstampsScope implements Scope
                 return $builder->update($values);
             }
 
-            $values[$model->getUpdatedByColumn()] = Userstamps::getUserId();
+            unset($values[$model->getUpdatedByColumn()]);
+
+            $values[$this->qualifyColumnWhenJoined($builder, $model->getUpdatedByColumn())] = Userstamps::getUserId();
 
             return $builder->update($values);
         });
@@ -36,7 +38,7 @@ class UserstampsScope implements Scope
             }
 
             $builder->update([
-                $model->getDeletedByColumn() => Userstamps::getUserId(),
+                $this->qualifyColumnWhenJoined($builder, $model->getDeletedByColumn()) => Userstamps::getUserId(),
             ]);
 
             return $builder->delete();
@@ -60,10 +62,10 @@ class UserstampsScope implements Scope
 
     protected function qualifyColumnWhenJoined(Builder $builder, string $column): string
     {
-        if ((array) $builder->getQuery()->joins !== []) {
-            return $builder->qualifyColumn($column);
+        if ((array) $builder->getQuery()->joins === []) {
+            return $column;
         }
 
-        return $column;
+        return last(preg_split('/\s+as\s+/i', $builder->getQuery()->from)).'.'.$column;
     }
 }

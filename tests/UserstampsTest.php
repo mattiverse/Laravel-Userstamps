@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\DB;
@@ -113,6 +114,13 @@ class UserstampsTest extends TestCase
         return FooWithNullColumnNames::create([
             'bar' => 'foo',
         ]);
+    }
+
+    protected function pretendOnMySql(Closure $callback): array
+    {
+        DB::extend('mysql', fn () => new MySqlConnection(DB::connection('testbench')->getPdo()));
+
+        return DB::connection('mysql')->pretend($callback);
     }
 
     public function test_created_by_and_updated_by_is_set_on_new_model_when_user_is_present(): void
@@ -535,6 +543,77 @@ class UserstampsTest extends TestCase
         Foo::where('bar', 'foo')->deleteWithUserstamps();
 
         $this->assertCount(1, DB::getQueryLog());
+    }
+
+    public function test_update_with_userstamps_method_qualifies_updated_by_when_query_has_a_join(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $queries = $this->pretendOnMySql(
+            fn () => Foo::on('mysql')
+                ->join('users', 'users.id', '=', 'foos.created_by')
+                ->updateWithUserstamps([
+                    'bar' => 'bar',
+                ])
+        );
+
+        $this->assertStringContainsString('`foos`.`updated_by` = ', $queries[0]['query']);
+    }
+
+    public function test_update_with_userstamps_method_qualifies_updated_by_with_table_alias_when_query_has_a_join(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $queries = $this->pretendOnMySql(
+            fn () => Foo::on('mysql')
+                ->from('foos as f')
+                ->join('users', 'users.id', '=', 'f.created_by')
+                ->updateWithUserstamps([
+                    'f.bar' => 'bar',
+                ])
+        );
+
+        $this->assertStringContainsString('`f`.`updated_by` = ', $queries[0]['query']);
+    }
+
+    public function test_update_with_userstamps_method_sets_updated_by_once_when_query_has_a_join(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $queries = $this->pretendOnMySql(
+            fn () => Foo::on('mysql')
+                ->join('users', 'users.id', '=', 'foos.created_by')
+                ->updateWithUserstamps([
+                    'updated_by' => 2,
+                ])
+        );
+
+        $this->assertEquals(1, substr_count($queries[0]['query'], '`updated_by` = '));
+    }
+
+    public function test_delete_with_userstamps_method_qualifies_deleted_by_when_query_has_a_join(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $queries = $this->pretendOnMySql(
+            fn () => FooWithSoftDeletes::on('mysql')
+                ->join('users', 'users.id', '=', 'foos.created_by')
+                ->deleteWithUserstamps()
+        );
+
+        $this->assertStringContainsString('`foos`.`deleted_by` = ', $queries[0]['query']);
+    }
+
+    public function test_restore_with_userstamps_method_qualifies_columns_when_query_has_a_join(): void
+    {
+        $queries = $this->pretendOnMySql(
+            fn () => FooWithSoftDeletes::on('mysql')
+                ->join('users', 'users.id', '=', 'foos.created_by')
+                ->restoreWithUserstamps()
+        );
+
+        $this->assertStringContainsString('`foos`.`deleted_at` = ', $queries[0]['query']);
+        $this->assertStringContainsString('`foos`.`deleted_by` = ', $queries[0]['query']);
     }
 
     public function test_builder_method_works_with_custom_column_names(): void

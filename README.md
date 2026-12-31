@@ -48,6 +48,13 @@ $table->uuidUserstamps();
 $table->uuidUserstampSoftDeletes();
 ```
 
+Optionally, you can override the column names by passing them to these methods. Ensure you match these in the class constants on your model.
+
+```php
+$table->userstamps('alt_created_by', 'alt_updated_by');
+$table->userstampSoftDeletes('alt_deleted_by');
+```
+
 You can now load the trait within your model, and userstamps will automatically be maintained:
 
 ```php

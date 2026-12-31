@@ -16,73 +16,73 @@ class UserstampsServiceProvider extends ServiceProvider
     {
         Blueprint::macro(
             'userstamps',
-            function () {
-                $this->foreignId('created_by')->nullable();
-                $this->foreignId('updated_by')->nullable();
+            function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
+                $this->foreignId($createdByColumn)->nullable();
+                $this->foreignId($updatedByColumn)->nullable();
             }
         );
 
         Blueprint::macro(
             'userstampSoftDeletes',
-            function () {
-                $this->foreignId('deleted_by')->nullable();
+            function (string $deletedByColumn = 'deleted_by') {
+                $this->foreignId($deletedByColumn)->nullable();
             }
         );
 
         Blueprint::macro(
             'dropUserstamps',
-            function () {
-                $this->dropColumn('created_by', 'updated_by');
+            function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
+                $this->dropColumn($createdByColumn, $updatedByColumn);
             }
         );
 
         Blueprint::macro(
             'dropUserstampSoftDeletes',
-            function () {
-                $this->dropColumn('deleted_by');
+            function (string $deletedByColumn = 'deleted_by') {
+                $this->dropColumn($deletedByColumn);
             }
         );
 
         Blueprint::macro(
             'uuidUserstamps',
-            function () {
-                $this->foreignUuid('created_by')->nullable();
-                $this->foreignUuid('updated_by')->nullable();
+            function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
+                $this->foreignUuid($createdByColumn)->nullable();
+                $this->foreignUuid($updatedByColumn)->nullable();
             }
         );
 
         Blueprint::macro(
             'uuidUserstampSoftDeletes',
-            function () {
-                $this->foreignUuid('deleted_by')->nullable();
+            function (string $deletedByColumn = 'deleted_by') {
+                $this->foreignUuid($deletedByColumn)->nullable();
             }
         );
 
         Blueprint::macro(
             'userstampsUuid',
-            function () {
-                $this->uuidUserstamps();
+            function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
+                $this->uuidUserstamps($createdByColumn, $updatedByColumn);
             }
         );
 
         Blueprint::macro(
             'userstampsUuidSoftDeletes',
-            function () {
-                $this->uuidUserstampSoftDeletes();
+            function (string $deletedByColumn = 'deleted_by') {
+                $this->uuidUserstampSoftDeletes($deletedByColumn);
             }
         );
 
         Blueprint::macro(
             'dropUserstampsUuid',
-            function () {
-                $this->dropUserstamps();
+            function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
+                $this->dropUserstamps($createdByColumn, $updatedByColumn);
             }
         );
 
         Blueprint::macro(
             'dropUserstampsUuidSoftDeletes',
-            function () {
-                $this->dropUserstampSoftDeletes();
+            function (string $deletedByColumn = 'deleted_by') {
+                $this->dropUserstampSoftDeletes($deletedByColumn);
             }
         );
     }

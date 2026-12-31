@@ -41,11 +41,14 @@ $table->userstamps();
 $table->userstampSoftDeletes();
 ```
 
-Equivalent methods are also available when working with UUIDs.
+Equivalent methods are also available when working with UUIDs and ULIDs.
 
 ```php
 $table->uuidUserstamps();
 $table->uuidUserstampSoftDeletes();
+
+$table->ulidUserstamps();
+$table->ulidUserstampSoftDeletes();
 ```
 
 Optionally, you can override the column names by passing them to these methods. Ensure you match these in the class constants on your model.

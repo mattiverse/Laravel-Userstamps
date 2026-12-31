@@ -799,6 +799,44 @@ class UserstampsTest extends TestCase
         $this->assertNotContains('deleted_by', $columns);
         $this->assertNotContains('alt_deleted_by', $columns);
     }
+
+    public function test_it_can_add_userstamps_ulid_columns(): void
+    {
+        Schema::create('userstampable', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulidUserstamps();
+        });
+
+        $columns = Schema::getColumnListing('userstampable');
+
+        $this->assertContains('created_by', $columns);
+        $this->assertContains('updated_by', $columns);
+    }
+
+    public function test_it_can_add_userstamps_ulid_soft_delete_column(): void
+    {
+        Schema::create('userstampable', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulidUserstampSoftDeletes();
+        });
+
+        $this->assertContains('deleted_by', Schema::getColumnListing('userstampable'));
+    }
+
+    public function test_it_can_add_userstamps_ulid_columns_with_custom_names(): void
+    {
+        Schema::create('userstampable', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulidUserstamps('alt_created_by', 'alt_updated_by');
+            $table->ulidUserstampSoftDeletes('alt_deleted_by');
+        });
+
+        $columns = Schema::getColumnListing('userstampable');
+
+        $this->assertContains('alt_created_by', $columns);
+        $this->assertContains('alt_updated_by', $columns);
+        $this->assertContains('alt_deleted_by', $columns);
+    }
 }
 
 class Foo extends Model

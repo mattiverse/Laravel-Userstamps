@@ -59,6 +59,21 @@ class UserstampsServiceProvider extends ServiceProvider
         );
 
         Blueprint::macro(
+            'ulidUserstamps',
+            function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
+                $this->foreignUlid($createdByColumn)->nullable();
+                $this->foreignUlid($updatedByColumn)->nullable();
+            }
+        );
+
+        Blueprint::macro(
+            'ulidUserstampSoftDeletes',
+            function (string $deletedByColumn = 'deleted_by') {
+                $this->foreignUlid($deletedByColumn)->nullable();
+            }
+        );
+
+        Blueprint::macro(
             'userstampsUuid',
             function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
                 $this->uuidUserstamps($createdByColumn, $updatedByColumn);

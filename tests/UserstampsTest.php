@@ -475,6 +475,51 @@ class UserstampsTest extends TestCase
         $this->assertNull($foo->deleted_by);
     }
 
+    public function test_created_by_and_updated_by_are_set_to_current_user_on_replicated_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $this->app['auth']->loginUsingId(2);
+
+        $replica = $foo->replicate();
+        $replica->save();
+
+        $this->assertEquals(2, $replica->created_by);
+        $this->assertEquals(2, $replica->updated_by);
+    }
+
+    public function test_created_by_and_updated_by_are_kept_on_replicated_model_when_user_is_not_present(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $this->app['auth']->logout();
+
+        $replica = $foo->replicate();
+        $replica->save();
+
+        $this->assertEquals(1, $replica->created_by);
+        $this->assertEquals(1, $replica->updated_by);
+    }
+
+    public function test_creator_and_editor_are_the_current_user_on_replicated_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo()->load('creator', 'editor');
+
+        $this->app['auth']->loginUsingId(2);
+
+        $replica = $foo->replicate();
+        $replica->save();
+
+        $this->assertEquals(2, $replica->creator->id);
+        $this->assertEquals(2, $replica->editor->id);
+    }
+
     public function test_model_with_disabled_updated_by_can_be_created(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -483,6 +528,16 @@ class UserstampsTest extends TestCase
 
         $this->assertEquals(1, $foo->created_by);
         $this->assertNull($foo->updated_by);
+    }
+
+    public function test_model_with_null_column_names_can_be_replicated(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $replica = $this->createFooWithNullColumnNames()->replicate();
+        $replica->save();
+
+        $this->assertTrue($replica->exists);
     }
 
     public function test_stop_userstamping_method_works(): void
@@ -548,6 +603,18 @@ class UserstampsTest extends TestCase
         Userstamps::withoutUserstamping(fn () => $foo->restore());
 
         $this->assertEquals(1, $foo->deleted_by);
+    }
+
+    public function test_without_userstamping_method_works_when_replicating_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $replica = Userstamps::withoutUserstamping(fn () => $foo->replicate());
+
+        $this->assertEquals(1, $replica->created_by);
+        $this->assertEquals(1, $replica->updated_by);
     }
 
     public function test_without_userstamping_method_works_with_update_with_userstamps_method(): void

@@ -21,6 +21,7 @@ trait Userstamps
     {
         static::creating('Mattiverse\Userstamps\Listeners\Creating@handle');
         static::updating('Mattiverse\Userstamps\Listeners\Updating@handle');
+        static::replicating('Mattiverse\Userstamps\Listeners\Replicating@handle');
 
         if (static::usingSoftDeletes()) {
             static::softDeleted('Mattiverse\Userstamps\Listeners\Trashed@handle');

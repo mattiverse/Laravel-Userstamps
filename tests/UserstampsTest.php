@@ -378,6 +378,20 @@ class UserstampsTest extends TestCase
         $this->assertEquals(2, $foo->deleted_by);
     }
 
+    public function test_restore_with_userstamps_method(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithSoftDeletes()->delete();
+
+        FooWithSoftDeletes::where('bar', 'foo')->restoreWithUserstamps();
+
+        $foo = FooWithSoftDeletes::first();
+
+        $this->assertNull($foo->deleted_at);
+        $this->assertNull($foo->deleted_by);
+    }
+
     public function test_update_with_userstamps_method_works_when_updated_by_is_disabled(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -400,6 +414,17 @@ class UserstampsTest extends TestCase
         FooWithNullColumnNames::where('bar', 'foo')->deleteWithUserstamps();
 
         $this->assertTrue(FooWithNullColumnNames::withTrashed()->first()->trashed());
+    }
+
+    public function test_restore_with_userstamps_method_works_when_deleted_by_is_disabled(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithNullColumnNames()->delete();
+
+        FooWithNullColumnNames::onlyTrashed()->restoreWithUserstamps();
+
+        $this->assertFalse(FooWithNullColumnNames::first()->trashed());
     }
 
     public function test_delete_with_userstamps_method_works_on_child_model(): void

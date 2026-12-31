@@ -132,7 +132,7 @@ $model->foos()->update([
 ]);
 ```
 
-As a workaroud to this issue two helper methods are available - `updateWithUserstamps` and `deleteWithUserstamps`. Their behaviour is identical to `update` and `delete`, but they ensure the `updated_by` and `deleted_by` properties are maintained on the model.
+As a workaround to this issue three helper methods are available - `updateWithUserstamps`, `deleteWithUserstamps` and `restoreWithUserstamps`. Their behaviour is identical to `update`, `delete` and `restore`, but they ensure the `updated_by` and `deleted_by` properties are maintained on the model.
 
 You generally won't have to use these methods, unless making bulk updates that bypass Eloquent events.
 

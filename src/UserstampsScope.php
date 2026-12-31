@@ -41,5 +41,29 @@ class UserstampsScope implements Scope
 
             return $builder->delete();
         });
+
+        $builder->macro('restoreWithUserstamps', function (Builder $builder) {
+            $model = $builder->getModel();
+
+            if (! $model->isUserstamping() || is_null($model->getDeletedByColumn())) {
+                return $builder->restore();
+            }
+
+            $builder->withTrashed();
+
+            return $builder->update([
+                $this->qualifyColumnWhenJoined($builder, $model->getDeletedAtColumn()) => null,
+                $this->qualifyColumnWhenJoined($builder, $model->getDeletedByColumn()) => null,
+            ]);
+        });
+    }
+
+    protected function qualifyColumnWhenJoined(Builder $builder, string $column): string
+    {
+        if ((array) $builder->getQuery()->joins !== []) {
+            return $builder->qualifyColumn($column);
+        }
+
+        return $column;
     }
 }

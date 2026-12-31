@@ -18,7 +18,7 @@ When using the Laravel `SoftDeletes` trait, a `deleted_by` column is also handle
 
 ## Installing
 
-This package requires Laravel 10 or later running on PHP 8.2 or higher.
+This package requires Laravel 12 or later running on PHP 8.2 or higher.
 
 This package can be installed using composer:
 

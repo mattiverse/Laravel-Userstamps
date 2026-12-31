@@ -81,6 +81,9 @@ class UserstampsServiceProvider extends ServiceProvider
             }
         );
 
+        /**
+         * @deprecated Use uuidUserstamps() instead.
+         */
         Blueprint::macro(
             'userstampsUuid',
             function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
@@ -88,6 +91,9 @@ class UserstampsServiceProvider extends ServiceProvider
             }
         );
 
+        /**
+         * @deprecated Use uuidUserstampSoftDeletes() instead.
+         */
         Blueprint::macro(
             'userstampsUuidSoftDeletes',
             function (string $deletedByColumn = 'deleted_by') {
@@ -95,6 +101,9 @@ class UserstampsServiceProvider extends ServiceProvider
             }
         );
 
+        /**
+         * @deprecated Use dropUserstamps() instead.
+         */
         Blueprint::macro(
             'dropUserstampsUuid',
             function (string $createdByColumn = 'created_by', string $updatedByColumn = 'updated_by') {
@@ -102,6 +111,9 @@ class UserstampsServiceProvider extends ServiceProvider
             }
         );
 
+        /**
+         * @deprecated Use dropUserstampSoftDeletes() instead.
+         */
         Blueprint::macro(
             'dropUserstampsUuidSoftDeletes',
             function (string $deletedByColumn = 'deleted_by') {

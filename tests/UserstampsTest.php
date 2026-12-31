@@ -109,6 +109,20 @@ class UserstampsTest extends TestCase
         ]);
     }
 
+    protected function createFooWithDeletedByAccessor(): FooWithDeletedByAccessor
+    {
+        return FooWithDeletedByAccessor::create([
+            'bar' => 'foo',
+        ]);
+    }
+
+    protected function createFooWithNullUpdatedByColumnName(): FooWithNullUpdatedByColumnName
+    {
+        return FooWithNullUpdatedByColumnName::create([
+            'bar' => 'foo',
+        ]);
+    }
+
     protected function createFooWithNullColumnNames(): FooWithNullColumnNames
     {
         return FooWithNullColumnNames::create([
@@ -156,6 +170,20 @@ class UserstampsTest extends TestCase
         $this->assertEquals(1, $foo->created_by);
     }
 
+    public function test_created_by_and_updated_by_are_kept_on_new_model_when_set_explicitly(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = Foo::create([
+            'bar' => 'foo',
+            'created_by' => 2,
+            'updated_by' => 2,
+        ]);
+
+        $this->assertEquals(2, $foo->created_by);
+        $this->assertEquals(2, $foo->updated_by);
+    }
+
     public function test_updated_by_is_set_when_user_is_present(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -199,6 +227,15 @@ class UserstampsTest extends TestCase
         $this->assertEquals(1, $foo->deleted_by);
     }
 
+    public function test_deleted_by_accessor_is_not_applied_to_the_saved_value_when_soft_deleting_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithDeletedByAccessor()->delete();
+
+        $this->assertEquals(1, DB::table('foos')->value('deleted_by'));
+    }
+
     public function test_deleted_by_is_not_set_on_soft_deleting_model_when_user_is_not_present(): void
     {
         $foo = $this->createFooWithSoftDeletes();
@@ -206,6 +243,18 @@ class UserstampsTest extends TestCase
         $foo->delete();
 
         $this->assertNull($foo->deleted_by);
+    }
+
+    public function test_deleted_by_is_kept_on_soft_deleting_model_when_set_explicitly(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->deleted_by = 2;
+        $foo->delete();
+
+        $this->assertEquals(2, FooWithSoftDeletes::onlyTrashed()->first()->deleted_by);
     }
 
     public function test_deleted_by_is_null_when_restoring_model(): void
@@ -218,6 +267,18 @@ class UserstampsTest extends TestCase
         $foo->restore();
 
         $this->assertNull($foo->deleted_by);
+    }
+
+    public function test_deleted_by_is_saved_as_null_when_restoring_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        $foo->delete();
+        $foo->restore();
+
+        $this->assertNull($foo->fresh()->deleted_by);
     }
 
     public function test_updated_by_is_not_changed_when_deleting_model(): void
@@ -287,6 +348,16 @@ class UserstampsTest extends TestCase
         $this->assertNull($foo->deleted_by);
     }
 
+    public function test_model_with_disabled_updated_by_can_be_created(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithNullUpdatedByColumnName();
+
+        $this->assertEquals(1, $foo->created_by);
+        $this->assertNull($foo->updated_by);
+    }
+
     public function test_stop_userstamping_method_works(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -338,6 +409,59 @@ class UserstampsTest extends TestCase
         $this->assertNull($foo->updated_by);
 
         $this->assertEquals(1, $this->createFoo()->created_by);
+    }
+
+    public function test_without_userstamping_method_works_when_restoring_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+        $foo->delete();
+
+        Userstamps::withoutUserstamping(fn () => $foo->restore());
+
+        $this->assertEquals(1, $foo->deleted_by);
+    }
+
+    public function test_without_userstamping_method_works_with_update_with_userstamps_method(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $this->app['auth']->loginUsingId(2);
+
+        Userstamps::withoutUserstamping(fn () => Foo::where('bar', 'foo')->updateWithUserstamps([
+            'bar' => 'bar',
+        ]));
+
+        $this->assertEquals('bar', $foo->fresh()->bar);
+        $this->assertEquals(1, $foo->fresh()->updated_by);
+    }
+
+    public function test_without_userstamping_method_works_with_delete_with_userstamps_method(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+
+        Userstamps::withoutUserstamping(fn () => FooWithSoftDeletes::where('bar', 'foo')->deleteWithUserstamps());
+
+        $this->assertTrue($foo->fresh()->trashed());
+        $this->assertNull($foo->fresh()->deleted_by);
+    }
+
+    public function test_without_userstamping_method_works_with_restore_with_userstamps_method(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithSoftDeletes();
+        $foo->delete();
+
+        Userstamps::withoutUserstamping(fn () => FooWithSoftDeletes::where('bar', 'foo')->restoreWithUserstamps());
+
+        $this->assertFalse($foo->fresh()->trashed());
+        $this->assertEquals(1, $foo->fresh()->deleted_by);
     }
 
     public function test_without_userstamping_method_can_be_nested(): void
@@ -425,6 +549,31 @@ class UserstampsTest extends TestCase
         $this->assertEquals($user, $foo->destroyer);
     }
 
+    public function test_editor_and_destroyer_methods_work_with_custom_user_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        Userstamps::useUserModel(TestAdmin::class);
+
+        $foo = $this->createFooWithSoftDeletes();
+        $foo->delete();
+
+        $this->assertInstanceOf(TestAdmin::class, $foo->editor);
+        $this->assertInstanceOf(TestAdmin::class, $foo->destroyer);
+    }
+
+    public function test_creator_editor_and_destroyer_methods_work_with_custom_column_names(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithCustomColumnNames();
+        $foo->delete();
+
+        $this->assertEquals(1, $foo->creator->id);
+        $this->assertEquals(1, $foo->editor->id);
+        $this->assertEquals(1, $foo->destroyer->id);
+    }
+
     public function test_update_with_userstamps_method(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -482,6 +631,20 @@ class UserstampsTest extends TestCase
 
         $this->assertNull($foo->deleted_at);
         $this->assertNull($foo->deleted_by);
+    }
+
+    public function test_userstamps_builder_methods_return_number_of_changed_models(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithSoftDeletes();
+        $this->createFooWithSoftDeletes();
+
+        $this->assertEquals(2, FooWithSoftDeletes::where('bar', 'foo')->updateWithUserstamps([
+            'bar' => 'bar',
+        ]));
+        $this->assertEquals(2, FooWithSoftDeletes::where('bar', 'bar')->deleteWithUserstamps());
+        $this->assertEquals(2, FooWithSoftDeletes::where('bar', 'bar')->restoreWithUserstamps());
     }
 
     public function test_update_with_userstamps_method_works_when_updated_by_is_disabled(): void
@@ -543,6 +706,34 @@ class UserstampsTest extends TestCase
         Foo::where('bar', 'foo')->deleteWithUserstamps();
 
         $this->assertCount(1, DB::getQueryLog());
+    }
+
+    public function test_update_with_userstamps_method_does_not_change_updated_by_when_user_is_not_present(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $this->app['auth']->logout();
+
+        Foo::where('bar', 'foo')->updateWithUserstamps([
+            'bar' => 'bar',
+        ]);
+
+        $this->assertEquals('bar', $foo->fresh()->bar);
+        $this->assertEquals(1, $foo->fresh()->updated_by);
+    }
+
+    public function test_delete_with_userstamps_method_runs_one_query_when_user_is_not_present(): void
+    {
+        $foo = $this->createFooWithSoftDeletes();
+
+        DB::enableQueryLog();
+
+        FooWithSoftDeletes::where('bar', 'foo')->deleteWithUserstamps();
+
+        $this->assertCount(1, DB::getQueryLog());
+        $this->assertTrue($foo->fresh()->trashed());
     }
 
     public function test_update_with_userstamps_method_qualifies_updated_by_when_query_has_a_join(): void
@@ -652,6 +843,21 @@ class UserstampsTest extends TestCase
         $foo->delete();
 
         $this->assertEquals('bar', $foo->deleted_by);
+    }
+
+    public function test_userstamps_builder_methods_use_resolve_callback(): void
+    {
+        $foo = $this->createFooWithSoftDeletes();
+
+        Userstamps::resolveUsing(fn () => 2);
+
+        FooWithSoftDeletes::where('bar', 'foo')->updateWithUserstamps([
+            'bar' => 'bar',
+        ]);
+        FooWithSoftDeletes::where('bar', 'bar')->deleteWithUserstamps();
+
+        $this->assertEquals(2, $foo->fresh()->updated_by);
+        $this->assertEquals(2, $foo->fresh()->deleted_by);
     }
 
     public function test_user_is_resolved_from_auth_when_resolve_callback_is_removed(): void
@@ -956,6 +1162,26 @@ class UserstampsTest extends TestCase
         $this->assertContains('alt_updated_by', $columns);
         $this->assertContains('alt_deleted_by', $columns);
     }
+
+    public function test_userstamps_columns_use_id_uuid_and_ulid_types(): void
+    {
+        $queries = $this->pretendOnMySql(
+            fn () => Schema::connection('mysql')->create('userstampable', function (Blueprint $table) {
+                $table->userstamps('id_created_by', 'id_updated_by');
+                $table->userstampSoftDeletes('id_deleted_by');
+                $table->uuidUserstamps('uuid_created_by', 'uuid_updated_by');
+                $table->uuidUserstampSoftDeletes('uuid_deleted_by');
+                $table->ulidUserstamps('ulid_created_by', 'ulid_updated_by');
+                $table->ulidUserstampSoftDeletes('ulid_deleted_by');
+            })
+        );
+
+        foreach (['created_by', 'updated_by', 'deleted_by'] as $column) {
+            $this->assertStringContainsString('`id_'.$column.'` bigint unsigned null', $queries[0]['query']);
+            $this->assertStringContainsString('`uuid_'.$column.'` char(36) null', $queries[0]['query']);
+            $this->assertStringContainsString('`ulid_'.$column.'` char(26) null', $queries[0]['query']);
+        }
+    }
 }
 
 class Foo extends Model
@@ -1010,6 +1236,31 @@ class FooWithCustomUserClass extends Model
     {
         return TestAdmin::class;
     }
+}
+
+class FooWithDeletedByAccessor extends Model
+{
+    use SoftDeletes, UserstampsTrait;
+
+    protected $table = 'foos';
+
+    protected $guarded = [];
+
+    public function getDeletedByAttribute(?int $deletedBy): ?string
+    {
+        return is_null($deletedBy) ? null : 'user-'.$deletedBy;
+    }
+}
+
+class FooWithNullUpdatedByColumnName extends Model
+{
+    use UserstampsTrait;
+
+    protected $table = 'foos';
+
+    protected $guarded = [];
+
+    const UPDATED_BY = null;
 }
 
 class FooWithNullColumnNames extends Model

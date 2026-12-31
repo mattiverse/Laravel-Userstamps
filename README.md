@@ -92,6 +92,34 @@ $model->editor; // the user who last updated the model
 $model->destroyer; // the user who deleted the model
 ```
 
+By default these relationships will use the model set in your `auth.providers.users.model` config.
+
+Optionally, should you wish to use a different model, you can do so using:
+
+```php
+use Mattiverse\Userstamps\Userstamps;
+
+Userstamps::useUserModel(Admin::class);
+```
+
+The `Userstamps::useUserModel` method is likely best suited to the `boot` method of `AppServiceProvider`.
+
+In this example, the user model is overridden for a single model:
+
+```php
+use Mattiverse\Userstamps\Traits\Userstamps;
+
+class Foo extends Model {
+
+    use Userstamps;
+
+    protected function getUserClass(): string
+    {
+        return Admin::class;
+    }
+}
+```
+
 Methods are also available to temporarily stop the automatic maintaining of userstamps on your models:
 
 ```php

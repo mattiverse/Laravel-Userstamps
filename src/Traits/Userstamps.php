@@ -85,6 +85,6 @@ trait Userstamps
 
     protected function getUserClass(): string
     {
-        return config('auth.providers.users.model');
+        return \Mattiverse\Userstamps\Userstamps::getUserModel();
     }
 }

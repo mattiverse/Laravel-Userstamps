@@ -68,6 +68,7 @@ class UserstampsTest extends TestCase
     protected function tearDown(): void
     {
         Userstamps::resolveUsing(null);
+        Userstamps::useUserModel(null);
 
         parent::tearDown();
     }
@@ -96,6 +97,13 @@ class UserstampsTest extends TestCase
     protected function createFooWithCustomColumnNames(): FooWithCustomColumnNames
     {
         return FooWithCustomColumnNames::create([
+            'bar' => 'foo',
+        ]);
+    }
+
+    protected function createFooWithCustomUserClass(): FooWithCustomUserClass
+    {
+        return FooWithCustomUserClass::create([
             'bar' => 'foo',
         ]);
     }
@@ -356,6 +364,38 @@ class UserstampsTest extends TestCase
         $foo = $this->createFoo();
 
         $this->assertEquals($user, $foo->creator);
+    }
+
+    public function test_creator_method_works_with_custom_user_model(): void
+    {
+        Userstamps::useUserModel(TestAdmin::class);
+
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $this->assertInstanceOf(TestAdmin::class, $foo->creator);
+    }
+
+    public function test_user_model_is_resolved_from_auth_config_when_custom_user_model_is_removed(): void
+    {
+        Userstamps::useUserModel(TestAdmin::class);
+        Userstamps::useUserModel(null);
+
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $this->assertInstanceOf(TestUser::class, $foo->creator);
+    }
+
+    public function test_creator_method_works_when_model_overrides_user_class(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithCustomUserClass();
+
+        $this->assertInstanceOf(TestAdmin::class, $foo->creator);
     }
 
     public function test_editor_method_works(): void
@@ -879,6 +919,20 @@ class FooWithCustomColumnNames extends Model
     const DELETED_BY = 'alt_deleted_by';
 }
 
+class FooWithCustomUserClass extends Model
+{
+    use UserstampsTrait;
+
+    protected $table = 'foos';
+
+    protected $guarded = [];
+
+    protected function getUserClass(): string
+    {
+        return TestAdmin::class;
+    }
+}
+
 class FooWithNullColumnNames extends Model
 {
     use SoftDeletes, UserstampsTrait;
@@ -892,6 +946,15 @@ class FooWithNullColumnNames extends Model
     const UPDATED_BY = null;
 
     const DELETED_BY = null;
+}
+
+class TestAdmin extends Authenticatable
+{
+    public $timestamps = false;
+
+    protected $table = 'users';
+
+    protected $guarded = [];
 }
 
 class TestUser extends Authenticatable

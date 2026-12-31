@@ -305,6 +305,43 @@ class UserstampsTest extends TestCase
         $this->assertEquals(2, $foo->deleted_by);
     }
 
+    public function test_without_userstamping_method_works(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = Userstamps::withoutUserstamping(fn () => $this->createFoo());
+
+        $this->assertNull($foo->created_by);
+        $this->assertNull($foo->updated_by);
+
+        $this->assertEquals(1, $this->createFoo()->created_by);
+    }
+
+    public function test_without_userstamping_method_can_be_nested(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = Userstamps::withoutUserstamping(function (): Foo {
+            Userstamps::withoutUserstamping(fn () => $this->createFoo());
+
+            return $this->createFoo();
+        });
+
+        $this->assertNull($foo->created_by);
+    }
+
+    public function test_userstamping_resumes_when_callback_throws(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->assertThrows(
+            fn () => Userstamps::withoutUserstamping(fn () => throw new RuntimeException),
+            RuntimeException::class
+        );
+
+        $this->assertEquals(1, $this->createFoo()->created_by);
+    }
+
     public function test_creator_method_works(): void
     {
         $user = $this->app['auth']->loginUsingId(1);

@@ -89,6 +89,18 @@ $model->stopUserstamping(); // stops userstamps being maintained on the model
 $model->startUserstamping(); // resumes userstamps being maintained on the model
 ```
 
+Userstamps can also be stopped on all models for the duration of a callback:
+
+```php
+use Mattiverse\Userstamps\Userstamps;
+
+Userstamps::withoutUserstamping(function () {
+    Foo::create([
+        'bar' => 'baz',
+    ]);
+});
+```
+
 ## Resolving Users
 
 By default users will be resolved using the Laravel `Auth::id()` method, to return the ID of the currently authenticated user.

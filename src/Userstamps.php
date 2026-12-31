@@ -11,9 +11,29 @@ class Userstamps
      */
     protected static $resolveUsingCallback = null;
 
+    protected static bool $userstamping = true;
+
     public static function resolveUsing(callable $callback): void
     {
         static::$resolveUsingCallback = $callback;
+    }
+
+    public static function withoutUserstamping(callable $callback): mixed
+    {
+        $wasUserstamping = static::$userstamping;
+
+        static::$userstamping = false;
+
+        try {
+            return $callback();
+        } finally {
+            static::$userstamping = $wasUserstamping;
+        }
+    }
+
+    public static function isUserstamping(): bool
+    {
+        return static::$userstamping;
     }
 
     public static function getUserId(): mixed

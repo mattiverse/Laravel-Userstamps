@@ -70,7 +70,7 @@ trait Userstamps
 
     public function isUserstamping(): bool
     {
-        return $this->userstamping;
+        return $this->userstamping && \Mattiverse\Userstamps\Userstamps::isUserstamping();
     }
 
     public function stopUserstamping(): void

@@ -3,13 +3,21 @@
 namespace Mattiverse\Userstamps;
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Queue\Queue;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class UserstampsServiceProvider extends ServiceProvider
 {
+    protected bool $isResolvingUser = false;
+
     public function boot(): void
     {
         $this->registerBlueprintMacros();
+        $this->shareUserWithQueuedJobs();
     }
 
     protected function registerBlueprintMacros(): void
@@ -100,5 +108,40 @@ class UserstampsServiceProvider extends ServiceProvider
                 $this->dropUserstampSoftDeletes($deletedByColumn);
             }
         );
+    }
+
+    protected function shareUserWithQueuedJobs(): void
+    {
+        Queue::createPayloadUsing(fn () => [
+            Userstamps::USER_ID_CONTEXT_KEY => rescue(fn () => $this->encodedUserIdForJob(), report: false),
+        ]);
+
+        Event::listen(function (JobProcessing $event) {
+            if ($event->job instanceof SyncJob) {
+                return;
+            }
+
+            Context::addHidden(
+                Userstamps::USER_ID_CONTEXT_KEY,
+                $event->job->payload()[Userstamps::USER_ID_CONTEXT_KEY] ?? null
+            );
+        });
+    }
+
+    protected function encodedUserIdForJob(): ?string
+    {
+        if ($this->isResolvingUser) {
+            return Context::getHidden(Userstamps::USER_ID_CONTEXT_KEY);
+        }
+
+        $this->isResolvingUser = true;
+
+        try {
+            $userId = Userstamps::getUserId();
+        } finally {
+            $this->isResolvingUser = false;
+        }
+
+        return is_null($userId) ? null : base64_encode(serialize($userId));
     }
 }

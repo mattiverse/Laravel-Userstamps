@@ -158,11 +158,19 @@ In this example, a custom resolution method is called to retrieve the ID.
 use Mattiverse\Userstamps\Userstamps;
 
 Userstamps::resolveUsing(
-    fn () => auth()->user()->customUserIdResolutionMethod()
+    fn () => auth()->user()?->customUserIdResolutionMethod()
 );
 ```
 
 The `Userstamps::resolveUsing` method is likely best suited to the `boot` method of `AppServiceProvider`.
+
+### Queued Jobs
+
+When models are saved within a queued job, userstamps will be maintained using the user who dispatched the job.
+
+If a user is authenticated within the job itself, they will be used instead.
+
+Userstamps **will not** be maintained when using the `background` queue connection.
 
 ## Workarounds
 

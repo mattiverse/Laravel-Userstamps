@@ -3,9 +3,12 @@
 namespace Mattiverse\Userstamps;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Context;
 
 class Userstamps
 {
+    public const USER_ID_CONTEXT_KEY = 'userstamps_user_id';
+
     /**
      * @var callable|null
      */
@@ -45,7 +48,15 @@ class Userstamps
 
     public static function getUserId(): mixed
     {
-        return is_null(static::$resolveUsingCallback) ? Auth::id() : (static::$resolveUsingCallback)();
+        $userId = is_null(static::$resolveUsingCallback) ? Auth::id() : (static::$resolveUsingCallback)();
+
+        if (! is_null($userId)) {
+            return $userId;
+        }
+
+        $encodedUserId = Context::getHidden(self::USER_ID_CONTEXT_KEY);
+
+        return is_null($encodedUserId) ? null : unserialize(base64_decode($encodedUserId));
     }
 
     public static function getUserModel(): string

@@ -1,11 +1,13 @@
 <?php
 
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Mattiverse\Userstamps\Traits\Userstamps as UserstampsTrait;
@@ -31,6 +33,7 @@ class UserstampsTest extends TestCase
         ]);
 
         $app['config']->set('hashing', ['driver' => 'bcrypt']);
+        $app['config']->set('queue.default', 'database');
     }
 
     protected function getPackageProviders($app)
@@ -56,6 +59,16 @@ class UserstampsTest extends TestCase
             $table->unsignedBigInteger('alt_created_by')->nullable();
             $table->unsignedBigInteger('alt_updated_by')->nullable();
             $table->unsignedBigInteger('alt_deleted_by')->nullable();
+        });
+
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedTinyInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
         });
 
         TestUser::create([
@@ -1170,6 +1183,198 @@ class UserstampsTest extends TestCase
         $this->assertEquals(1, $this->createFoo()->created_by);
     }
 
+    public function test_models_saved_by_queued_job_are_stamped_with_user_who_dispatched_it(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        dispatch(new CreateFooJob);
+
+        $this->app['auth']->logout();
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals(1, Foo::first()->created_by);
+    }
+
+    public function test_models_saved_by_job_dispatched_from_queued_job_are_stamped_with_user_who_dispatched_the_first_job(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        dispatch(new DispatchCreateFooJob);
+
+        $this->app['auth']->logout();
+
+        $this->artisan('queue:work', ['--once' => true]);
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals(1, Foo::first()->created_by);
+    }
+
+    public function test_models_saved_by_queued_job_are_not_stamped_when_user_was_not_present(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        dispatch(new CreateFooJob);
+
+        $this->app['auth']->logout();
+
+        dispatch(new CreateFooJob);
+
+        $this->artisan('queue:work', ['--once' => true]);
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals([1, null], Foo::orderBy('id')->pluck('created_by')->all());
+    }
+
+    public function test_models_saved_by_queued_job_are_stamped_with_user_authenticated_in_job(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        dispatch(new CreateFooJob);
+
+        $this->app['auth']->loginUsingId(2);
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals(2, Foo::first()->created_by);
+    }
+
+    public function test_queued_job_is_given_user_from_resolve_callback(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        Userstamps::resolveUsing(fn () => auth()->check() ? 2 : null);
+
+        dispatch(new CreateFooJob);
+
+        $this->app['auth']->logout();
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals(2, Foo::first()->created_by);
+    }
+
+    public function test_queued_job_is_given_user_from_another_guard(): void
+    {
+        $this->app['config']->set('auth.guards.admin', ['driver' => 'session', 'provider' => 'users']);
+
+        Userstamps::resolveUsing(fn () => auth('admin')->id());
+
+        $this->app['auth']->guard('admin')->loginUsingId(2);
+
+        dispatch(new CreateFooJob);
+
+        $this->app['auth']->guard('admin')->logout();
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals(2, Foo::first()->created_by);
+    }
+
+    public function test_job_can_be_dispatched_when_resolve_callback_throws(): void
+    {
+        Userstamps::resolveUsing(fn () => throw new RuntimeException);
+
+        dispatch(new CreateFooJob);
+
+        $this->assertEquals(1, DB::table('jobs')->count());
+    }
+
+    public function test_job_can_be_dispatched_when_default_guard_is_not_configured(): void
+    {
+        $this->app['config']->set('auth.defaults.guard', 'missing');
+
+        dispatch(new CreateFooJob);
+
+        $this->assertEquals(1, DB::table('jobs')->count());
+    }
+
+    public function test_user_can_be_resolved_when_request_guard_dispatches_job(): void
+    {
+        $this->app['config']->set('auth.guards.token', ['driver' => 'token-request']);
+        $this->app['config']->set('auth.defaults.guard', 'token');
+
+        $this->app['auth']->viaRequest('token-request', function () {
+            dispatch(new CreateFooJob);
+
+            return TestUser::find(1);
+        });
+
+        $this->assertEquals(1, $this->app['auth']->id());
+    }
+
+    public function test_queued_job_is_given_user_from_request_guard_when_user_was_not_resolved(): void
+    {
+        $this->app['config']->set('auth.guards.token', ['driver' => 'token-request']);
+        $this->app['config']->set('auth.defaults.guard', 'token');
+
+        $this->app['auth']->viaRequest('token-request', fn () => TestUser::find(1));
+
+        dispatch(new CreateFooJob);
+
+        $this->app['config']->set('auth.defaults.guard', 'web');
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals(1, Foo::first()->created_by);
+    }
+
+    public function test_user_can_be_resolved_when_resolve_callback_uses_request_guard_that_dispatches_job(): void
+    {
+        $this->app['config']->set('auth.guards.token', ['driver' => 'token-request']);
+
+        $this->app['auth']->viaRequest('token-request', function () {
+            dispatch(new CreateFooJob);
+
+            return TestUser::find(1);
+        });
+
+        Userstamps::resolveUsing(fn () => auth('token')->id());
+
+        $this->assertEquals(1, $this->createFoo()->created_by);
+    }
+
+    public function test_models_saved_by_nested_queued_job_are_stamped_when_user_has_binary_id(): void
+    {
+        $binaryId = hex2bin('ff00fe80c1d2e3f4a5b6c7d8e9fafbfc');
+
+        Userstamps::resolveUsing(fn () => $binaryId);
+
+        dispatch(new DispatchCreateFooJob);
+
+        Userstamps::resolveUsing(null);
+
+        $this->artisan('queue:work', ['--once' => true]);
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals($binaryId, Foo::first()->created_by);
+    }
+
+    public function test_user_is_not_kept_after_sync_job(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        dispatch_sync(new CreateFooJob);
+
+        $this->app['auth']->logout();
+
+        $this->assertEquals(1, Foo::first()->created_by);
+        $this->assertNull($this->createFoo()->created_by);
+    }
+
+    public function test_user_who_dispatched_queued_job_is_kept_after_sync_job(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        dispatch(new DispatchSyncCreateFooJob);
+
+        $this->app['auth']->logout();
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertEquals([1, 1], Foo::pluck('created_by')->all());
+    }
+
     public function test_it_can_add_userstamps_columns()
     {
         Schema::create('userstampable', function (Blueprint $table) {
@@ -1627,4 +1832,40 @@ class TestUser extends Authenticatable
     protected $table = 'users';
 
     protected $guarded = [];
+}
+
+class CreateFooJob implements ShouldQueue
+{
+    use Queueable;
+
+    public function handle(): void
+    {
+        Foo::create([
+            'bar' => 'foo',
+        ]);
+    }
+}
+
+class DispatchCreateFooJob implements ShouldQueue
+{
+    use Queueable;
+
+    public function handle(): void
+    {
+        dispatch(new CreateFooJob);
+    }
+}
+
+class DispatchSyncCreateFooJob implements ShouldQueue
+{
+    use Queueable;
+
+    public function handle(): void
+    {
+        dispatch_sync(new CreateFooJob);
+
+        Foo::create([
+            'bar' => 'foo',
+        ]);
+    }
 }

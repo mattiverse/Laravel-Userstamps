@@ -294,6 +294,19 @@ class UserstampsTest extends TestCase
         $this->assertEquals(1, $foo->updated_by);
     }
 
+    public function test_deleted_by_is_set_on_soft_deleting_child_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFoo();
+
+        $foo = $this->createFooChildWithSoftDeletes();
+
+        $foo->delete();
+
+        $this->assertEquals(1, $foo->deleted_by);
+    }
+
     public function test_custom_column_names_are_supported(): void
     {
         $this->app['auth']->loginUsingId(1);

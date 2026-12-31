@@ -29,13 +29,7 @@ trait Userstamps
 
     public static function usingSoftDeletes(): bool
     {
-        static $usingSoftDeletes;
-
-        if (is_null($usingSoftDeletes)) {
-            return $usingSoftDeletes = in_array('Illuminate\Database\Eloquent\SoftDeletes', class_uses_recursive(get_called_class()));
-        }
-
-        return $usingSoftDeletes;
+        return in_array('Illuminate\Database\Eloquent\SoftDeletes', class_uses_recursive(get_called_class()));
     }
 
     public function creator(): BelongsTo

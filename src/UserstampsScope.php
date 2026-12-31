@@ -5,7 +5,6 @@ namespace Mattiverse\Userstamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class UserstampsScope implements Scope
 {
@@ -33,7 +32,7 @@ class UserstampsScope implements Scope
         $builder->macro('deleteWithUserstamps', function (Builder $builder) {
             $model = $builder->getModel();
 
-            if (! $model->isUserstamping() || ! in_array(SoftDeletes::class, class_uses_recursive($model)) || is_null($model->getDeletedByColumn()) || is_null(Userstamps::getUserId())) {
+            if (! $model->isUserstamping() || ! $model->usingSoftDeletes() || is_null($model->getDeletedByColumn()) || is_null(Userstamps::getUserId())) {
                 return $builder->delete();
             }
 

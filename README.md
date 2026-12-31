@@ -18,7 +18,7 @@ When using the Laravel `SoftDeletes` trait, a `deleted_by` column is also handle
 
 ## Installing
 
-This package requires Laravel 9 or later running on PHP 8.2 or higher.
+This package requires Laravel 10 or later running on PHP 8.2 or higher.
 
 This package can be installed using composer:
 
@@ -56,6 +56,13 @@ Optionally, you can override the column names by passing them to these methods. 
 ```php
 $table->userstamps('alt_created_by', 'alt_updated_by');
 $table->userstampSoftDeletes('alt_deleted_by');
+```
+
+Userstamp columns can be dropped using:
+
+```php
+$table->dropUserstamps();
+$table->dropUserstampSoftDeletes();
 ```
 
 You can now load the trait within your model, and userstamps will automatically be maintained:

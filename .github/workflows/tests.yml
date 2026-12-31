@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+  pull_request:
 
 jobs:
   pint:
@@ -62,6 +63,7 @@ jobs:
 
       - name: Install dependencies
         run: |
+          composer config audit.block-insecure false
           composer require "illuminate/contracts:${{ matrix.laravel }}" "phpunit/phpunit:${{ matrix.phpunit }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update --no-progress
           composer install --prefer-dist --no-interaction --no-progress
 

@@ -9,11 +9,11 @@ class Creating
 {
     public function handle(Model $model): void
     {
-        if (! $model->isUserstamping() || is_null($model->getCreatedByColumn())) {
+        if (! $model->isUserstamping()) {
             return;
         }
 
-        if (is_null($model->{$model->getCreatedByColumn()})) {
+        if (! is_null($model->getCreatedByColumn()) && is_null($model->{$model->getCreatedByColumn()})) {
             $model->{$model->getCreatedByColumn()} = Userstamps::getUserId();
         }
 

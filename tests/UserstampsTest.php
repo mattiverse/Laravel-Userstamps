@@ -125,6 +125,13 @@ class UserstampsTest extends TestCase
         ]);
     }
 
+    protected function createFooWithNullCreatedByColumnName(): FooWithNullCreatedByColumnName
+    {
+        return FooWithNullCreatedByColumnName::create([
+            'bar' => 'foo',
+        ]);
+    }
+
     protected function createFooWithNullUpdatedByColumnName(): FooWithNullUpdatedByColumnName
     {
         return FooWithNullUpdatedByColumnName::create([
@@ -518,6 +525,16 @@ class UserstampsTest extends TestCase
 
         $this->assertEquals(2, $replica->creator->id);
         $this->assertEquals(2, $replica->editor->id);
+    }
+
+    public function test_updated_by_is_set_on_new_model_when_created_by_is_disabled(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFooWithNullCreatedByColumnName();
+
+        $this->assertNull($foo->created_by);
+        $this->assertEquals(1, $foo->updated_by);
     }
 
     public function test_model_with_disabled_updated_by_can_be_created(): void
@@ -1455,6 +1472,17 @@ class FooWithMissingDeletedByColumn extends Model
     protected $guarded = [];
 
     const DELETED_BY = 'missing_deleted_by';
+}
+
+class FooWithNullCreatedByColumnName extends Model
+{
+    use UserstampsTrait;
+
+    protected $table = 'foos';
+
+    protected $guarded = [];
+
+    const CREATED_BY = null;
 }
 
 class FooWithNullUpdatedByColumnName extends Model

@@ -44,8 +44,8 @@ $table->userstampSoftDeletes();
 Equivalent methods are also available when working with UUIDs.
 
 ```php
-$table->userstampsUuid();
-$table->userstampsUuidSoftDeletes();
+$table->uuidUserstamps();
+$table->uuidUserstampSoftDeletes();
 ```
 
 You can now load the trait within your model, and userstamps will automatically be maintained:

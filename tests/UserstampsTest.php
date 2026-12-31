@@ -222,6 +222,19 @@ class UserstampsTest extends TestCase
         $this->assertEquals(2, $foo->updated_by);
     }
 
+    public function test_updated_by_is_kept_when_set_explicitly(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        $foo->update([
+            'updated_by' => 2,
+        ]);
+
+        $this->assertEquals(2, $foo->fresh()->updated_by);
+    }
+
     public function test_updated_by_is_not_changed_when_user_is_not_present(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -837,6 +850,19 @@ class UserstampsTest extends TestCase
         $this->assertEquals(2, Foo::first()->updated_by);
     }
 
+    public function test_update_with_userstamps_method_keeps_updated_by_when_set_explicitly(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        Foo::where('bar', 'foo')->updateWithUserstamps([
+            'updated_by' => 2,
+        ]);
+
+        $this->assertEquals(2, $foo->fresh()->updated_by);
+    }
+
     public function test_delete_with_userstamps_method(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -1028,6 +1054,32 @@ class UserstampsTest extends TestCase
         );
 
         $this->assertEquals(1, substr_count($queries[0]['query'], '`updated_by` = '));
+    }
+
+    public function test_update_with_userstamps_method_keeps_updated_by_when_set_explicitly_with_table_name(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        Foo::where('bar', 'foo')->updateWithUserstamps([
+            'foos.updated_by' => 2,
+        ]);
+
+        $this->assertEquals(2, $foo->fresh()->updated_by);
+    }
+
+    public function test_update_with_userstamps_method_keeps_updated_by_when_set_explicitly_and_query_has_a_join(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $foo = $this->createFoo();
+
+        Foo::join('users', 'users.id', '=', 'foos.created_by')->updateWithUserstamps([
+            'foos.updated_by' => 2,
+        ]);
+
+        $this->assertEquals(2, $foo->fresh()->updated_by);
     }
 
     public function test_delete_with_userstamps_method_qualifies_deleted_by_when_query_has_a_join(): void

@@ -13,6 +13,10 @@ class Updating
             return;
         }
 
+        if ($model->isDirty($model->getUpdatedByColumn())) {
+            return;
+        }
+
         $model->{$model->getUpdatedByColumn()} = Userstamps::getUserId();
     }
 }

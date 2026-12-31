@@ -22,7 +22,11 @@ class UserstampsScope implements Scope
                 return $builder->update($values);
             }
 
-            unset($values[$model->getUpdatedByColumn()]);
+            $qualifiedUpdatedByColumn = $this->qualifyColumn($builder, $model->getUpdatedByColumn());
+
+            if (array_key_exists($model->getUpdatedByColumn(), $values) || array_key_exists($qualifiedUpdatedByColumn, $values)) {
+                return $builder->update($values);
+            }
 
             $values[$this->qualifyColumnWhenJoined($builder, $model->getUpdatedByColumn())] = Userstamps::getUserId();
 
@@ -65,6 +69,11 @@ class UserstampsScope implements Scope
             return $column;
         }
 
+        return $this->qualifyColumn($builder, $column);
+    }
+
+    protected function qualifyColumn(Builder $builder, string $column): string
+    {
         return last(preg_split('/\s+as\s+/i', $builder->getQuery()->from)).'.'.$column;
     }
 }

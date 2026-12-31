@@ -13,7 +13,7 @@ class Userstamps
 
     protected static bool $userstamping = true;
 
-    public static function resolveUsing(callable $callback): void
+    public static function resolveUsing(?callable $callback): void
     {
         static::$resolveUsingCallback = $callback;
     }

@@ -65,6 +65,13 @@ class UserstampsTest extends TestCase
         ]);
     }
 
+    protected function tearDown(): void
+    {
+        Userstamps::resolveUsing(null);
+
+        parent::tearDown();
+    }
+
     protected function createFoo(): Foo
     {
         return Foo::create([
@@ -526,6 +533,16 @@ class UserstampsTest extends TestCase
         $foo->delete();
 
         $this->assertEquals('bar', $foo->deleted_by);
+    }
+
+    public function test_user_is_resolved_from_auth_when_resolve_callback_is_removed(): void
+    {
+        Userstamps::resolveUsing(fn () => 'bar');
+        Userstamps::resolveUsing(null);
+
+        $this->app['auth']->loginUsingId(1);
+
+        $this->assertEquals(1, $this->createFoo()->created_by);
     }
 
     public function test_it_can_add_userstamps_columns()

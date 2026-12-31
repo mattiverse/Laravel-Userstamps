@@ -4,6 +4,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Mattiverse\Userstamps\Traits\Userstamps as UserstampsTrait;
 use Mattiverse\Userstamps\Userstamps;
@@ -67,6 +68,13 @@ class UserstampsTest extends TestCase
     protected function createFoo(): Foo
     {
         return Foo::create([
+            'bar' => 'foo',
+        ]);
+    }
+
+    protected function createFooChildWithSoftDeletes(): FooChildWithSoftDeletes
+    {
+        return FooChildWithSoftDeletes::create([
             'bar' => 'foo',
         ]);
     }
@@ -370,6 +378,56 @@ class UserstampsTest extends TestCase
         $this->assertEquals(2, $foo->deleted_by);
     }
 
+    public function test_update_with_userstamps_method_works_when_updated_by_is_disabled(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithNullColumnNames();
+
+        FooWithNullColumnNames::where('bar', 'foo')->updateWithUserstamps([
+            'bar' => 'bar',
+        ]);
+
+        $this->assertEquals('bar', FooWithNullColumnNames::first()->bar);
+    }
+
+    public function test_delete_with_userstamps_method_works_when_deleted_by_is_disabled(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFooWithNullColumnNames();
+
+        FooWithNullColumnNames::where('bar', 'foo')->deleteWithUserstamps();
+
+        $this->assertTrue(FooWithNullColumnNames::withTrashed()->first()->trashed());
+    }
+
+    public function test_delete_with_userstamps_method_works_on_child_model(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFoo();
+
+        $foo = $this->createFooChildWithSoftDeletes();
+
+        FooChildWithSoftDeletes::where('bar', 'foo')->deleteWithUserstamps();
+
+        $this->assertEquals(1, $foo->fresh()->deleted_by);
+    }
+
+    public function test_delete_with_userstamps_method_runs_one_query_without_soft_deletes(): void
+    {
+        $this->app['auth']->loginUsingId(1);
+
+        $this->createFoo();
+
+        DB::enableQueryLog();
+
+        Foo::where('bar', 'foo')->deleteWithUserstamps();
+
+        $this->assertCount(1, DB::getQueryLog());
+    }
+
     public function test_builder_method_works_with_custom_column_names(): void
     {
         $this->app['auth']->loginUsingId(1);
@@ -534,6 +592,11 @@ class Foo extends Model
     protected $table = 'foos';
 
     protected $guarded = [];
+}
+
+class FooChildWithSoftDeletes extends Foo
+{
+    use SoftDeletes;
 }
 
 class FooWithSoftDeletes extends Model
